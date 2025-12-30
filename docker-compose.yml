@@ -1,0 +1,122 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: chess_postgres
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-chess_db}
+      POSTGRES_USER: ${DATABASE_USER:-chess_user}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-chess_password}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-chess_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chess_network
+
+  # Redis Cache (for active games)
+  redis:
+    image: redis:7-alpine
+    container_name: chess_redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chess_network
+
+  # Ollama for local LLM (Qwen or other model)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: chess_ollama
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    environment:
+      # Pre-load your model (adjust as needed)
+      # Run: docker exec chess_ollama ollama pull qwen2.5
+      OLLAMA_MODELS: /root/.ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - chess_network
+    # Optional: GPU support
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Node.js Backend
+  backend:
+    build:
+      context: ./chess-backend
+      dockerfile: Dockerfile
+    container_name: chess_backend
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://${DATABASE_USER:-chess_user}:${DATABASE_PASSWORD:-chess_password}@postgres:5432/${DATABASE_NAME:-chess_db}
+      JWT_SECRET: ${JWT_SECRET:-your_super_secret_jwt_key_change_in_production}
+      REDIS_URL: redis://redis:6379
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen2.5
+      STOCKFISH_PATH: /usr/games/stockfish
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    volumes:
+      - ./chess-backend:/app
+      - /app/node_modules
+    networks:
+      - chess_network
+    restart: unless-stopped
+
+  # Optional: PgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: chess_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      - postgres
+    networks:
+      - chess_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  ollama_models:
+    driver: local
+
+networks:
+  chess_network:
+    driver: bridge
+# Usage:
+# 1. Create .env file with your configuration
+# 2. Run: docker-compose up -d
+# 3. Check logs: docker-compose logs -f backend
+# 4. Stop: docker-compose down

@@ -1,0 +1,12 @@
+.claude/**/*
+chess-backend/node_modules/**/*
+chess-backend/package-lock.json
+chess-frontend/node_modules/**/*
+chess-frontend/package-lock.json
+.DS_Store
+.vscode/**/*]
+chess-frontend/.expo/**
+md/**/*
+chess-mobile/node_modules/**/*
+chess-mobile/.expo/**
+chess-mobile/package-lock.json

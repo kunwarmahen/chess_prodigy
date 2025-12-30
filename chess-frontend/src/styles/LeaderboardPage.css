@@ -1,0 +1,55 @@
+.leaderboard-container {
+  min-height: 100vh;
+  background: #f5f5f5;
+}
+
+.leaderboard-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.leaderboard-table {
+  width: 100%;
+  background: white;
+  border-collapse: collapse;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.leaderboard-table thead {
+  background: #2c3e50;
+  color: white;
+}
+
+.leaderboard-table th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: bold;
+}
+
+.leaderboard-table td {
+  padding: 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.leaderboard-table tbody tr:hover {
+  background: #f9f9f9;
+}
+
+.rating {
+  color: #f39c12;
+  font-weight: bold;
+  font-size: 1.1rem;
+}
+
+.level-badge {
+  display: inline-block;
+  background: #667eea;
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: bold;
+}

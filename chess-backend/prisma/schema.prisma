@@ -1,0 +1,196 @@
+// chess-backend/prisma/schema.prisma
+// This file will be run with: npx prisma migrate dev
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Users {
+  id            String   @id @default(cuid())
+  username      String   @unique
+  email         String   @unique
+  passwordHash  String
+  avatarUrl     String?
+  
+  // Rating system
+  rating        Float    @default(1200)  // ELO rating
+  level         String   @default("BEGINNER") // BEGINNER, INTERMEDIATE, ADVANCED, MASTER
+  
+  // Stats
+  totalGames    Int      @default(0)
+  wins          Int      @default(0)
+  losses        Int      @default(0)
+  draws         Int      @default(0)
+  peakRating    Float    @default(1200)
+  
+  // Relations
+  whiteGames    Games[]  @relation("WhitePlayer")
+  blackGames    Games[]  @relation("BlackPlayer")
+  moves         Moves[]
+  challenges    Challenges[] @relation("Challenger")
+  challengedBy  Challenges[] @relation("Challenged")
+  progressLogs  ProgressLog[]
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([rating])
+  @@index([createdAt])
+}
+
+model Games {
+  id            String   @id @default(cuid())
+
+  // Players
+  whitePlayerId String
+  whitePlayer   Users    @relation("WhitePlayer", fields: [whitePlayerId], references: [id], onDelete: Cascade)
+  blackPlayerId String
+  blackPlayer   Users    @relation("BlackPlayer", fields: [blackPlayerId], references: [id], onDelete: Cascade)
+
+  // AI settings
+  whiteEnablesAI Boolean @default(true)
+  blackEnablesAI Boolean @default(true)
+  isAIGame      Boolean  @default(false) // True if playing against AI opponent
+  aiDifficulty  String?  // easy, medium, hard
+
+  // Game state
+  status        String   @default("IN_PROGRESS") // PENDING, IN_PROGRESS, COMPLETED, ABANDONED
+  result        String?  // WHITE_WIN, BLACK_WIN, DRAW, ABANDONED
+  pgn           String?  // PGN notation of complete game
+  
+  // Relations
+  moves         Moves[]
+  progressLogs  ProgressLog[]
+  
+  // Timestamps
+  startedAt     DateTime @default(now())
+  endedAt       DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([whitePlayerId])
+  @@index([blackPlayerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Moves {
+  id            String   @id @default(cuid())
+  gameId        String
+  game          Games    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  
+  moveNumber    Int      // 1, 2, 3...
+  playerColor   String   // WHITE, BLACK
+  playerId      String
+  player        Users    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  
+  // Move notation
+  moveUCI       String   // e2e4 format
+  moveSAN       String   // e4 format
+  
+  // Analysis
+  suggestions   Suggestions[]
+  
+  // Metadata
+  timestamp     DateTime @default(now())
+  
+  @@index([gameId])
+  @@index([playerId])
+  @@index([timestamp])
+  @@unique([gameId, moveNumber])
+}
+
+model Suggestions {
+  id            String   @id @default(cuid())
+  moveId        String
+  move          Moves    @relation(fields: [moveId], references: [id], onDelete: Cascade)
+  
+  rank          Int      // 1, 2, 3
+  suggestedMoveUCI String
+  suggestedMoveSAN String
+  
+  // Evaluation
+  evaluation    Float    // centipawns
+  explanation   String   // AI-generated explanation
+  engineEvaluation Float?
+  
+  createdAt     DateTime @default(now())
+  
+  @@index([moveId])
+  @@unique([moveId, rank])
+}
+
+model Challenges {
+  id            String   @id @default(cuid())
+  
+  // Players
+  challengerId  String
+  challenger    Users    @relation("Challenger", fields: [challengerId], references: [id], onDelete: Cascade)
+  challengedId  String
+  challenged    Users    @relation("Challenged", fields: [challengedId], references: [id], onDelete: Cascade)
+  
+  // Status
+  status        String   @default("PENDING") // PENDING, ACCEPTED, REJECTED, EXPIRED
+  
+  // Game setup
+  colorAssignment String? // WHITE, BLACK, RANDOM
+  gameId        String?  // Set when challenge is accepted
+  
+  // Timestamps
+  createdAt     DateTime @default(now())
+  expiresAt     DateTime @default(dbgenerated("now() + interval '24 hours'"))
+  respondedAt   DateTime?
+  
+  @@index([challengerId])
+  @@index([challengedId])
+  @@index([status])
+}
+
+model ProgressLog {
+  id            String   @id @default(cuid())
+  
+  userId        String
+  user          Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId        String
+  game          Games    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  
+  // Progress metrics
+  gameNumber    Int      // Which game for this player (1st, 2nd, 3rd...)
+  suggestionsTaken Int   // How many suggestions the player followed
+  suggestionsIgnored Int // How many they ignored
+  suggestionsAvailable Int // Total suggestions shown
+  
+  // Evaluation tracking
+  averageEngineEvalBefore Float?
+  averageEngineEvalAfter Float?
+  
+  // Date
+  gameDate      DateTime @default(now())
+  
+  @@index([userId])
+  @@index([gameId])
+  @@index([gameDate])
+}
+
+model PlayerStats {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  
+  totalGames    Int      @default(0)
+  wins          Int      @default(0)
+  losses        Int      @default(0)
+  draws         Int      @default(0)
+  
+  averageRating Float?
+  peakRating    Float?
+  currentStreak Int?
+  
+  lastGameDate  DateTime?
+  
+  @@index([userId])
+}
